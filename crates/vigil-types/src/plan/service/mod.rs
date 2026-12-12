@@ -14,7 +14,9 @@ mod options;
 mod watch_files;
 
 pub use multiline::{LogsMultiline, MultilinePreset};
-pub use options::{LogsForward, LogsPushFormat, OnExit, ReadyMode, ServiceType, Startup};
+pub use options::{
+    LogsForward, LogsPushFormat, OnBackoffLimit, OnExit, ReadyMode, ServiceType, Startup,
+};
 pub use watch_files::{FileChangeAction, WatchFiles};
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -136,6 +138,10 @@ pub struct ServiceConfig {
     pub backoff_factor: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub backoff_limit: Option<String>,
+    /// What happens once the restart delay has reached `backoff-limit`: `error` gives the service up (the
+    /// default), `restart` goes on restarting it every `backoff-limit`. Default: `error`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub on_backoff_limit: Option<OnBackoffLimit>,
     /// Controls how vigild handles stdout/stderr. Default: `enabled`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub logs_forward: Option<LogsForward>,
@@ -193,6 +199,7 @@ pub(super) fn merge_service(base: &mut ServiceConfig, overlay: &ServiceConfig) {
             backoff_delay,
             backoff_factor,
             backoff_limit,
+            on_backoff_limit,
             logs_forward,
             logs_push_socket,
             logs_push_addr,

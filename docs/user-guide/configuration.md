@@ -150,7 +150,8 @@ services:
     # --- Restart backoff ---
     backoff-delay: 500ms               # delay before the first restart (default: 500ms)
     backoff-factor: 2.0                # multiply the delay by this after each restart
-    backoff-limit: 30s                 # largest delay; reaching it means giving up (default: 30s)
+    backoff-limit: 30s                 # largest delay (default: 30s)
+    on-backoff-limit: error            # at the largest delay: error gives up (default), restart goes on restarting
 
     # --- Logging ---
     logs-forward: enabled              # enabled (default) | disabled | passthrough

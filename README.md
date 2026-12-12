@@ -335,7 +335,8 @@ behave differently:
 - Checks without `startup:` do not run in vigil-rs (Pebble starts them); set
   `startup: enabled`.
 - `backoff-limit` is where vigil-rs gives up (state `error`); Pebble keeps
-  retrying at that interval.
+  retrying at that interval. Set `on-backoff-limit: restart` for Pebble's
+  behaviour.
 - `requires` orders the start and stops the dependent when the dependency
   stops; it does not start the dependency.
 - Services get only `PATH`, `TZ`, `HOME`, `USER` and `LOGNAME` from vigild's

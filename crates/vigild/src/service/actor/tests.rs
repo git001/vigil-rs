@@ -4,7 +4,7 @@
 use nix::sys::signal::Signal;
 use std::time::Duration;
 use tokio::sync::mpsc;
-use vigil_types::plan::{ReadyMode, ServiceConfig};
+use vigil_types::plan::{OnBackoffLimit, OnExit, ReadyMode, ServiceConfig};
 use vigil_types::signal::StopSignal;
 
 use super::*;
@@ -1957,4 +1957,68 @@ async fn oneshot_jobs_are_not_watched() {
     actor.try_start().await.unwrap();
     assert!(actor.watch.is_none(), "every run reads its files anew");
     actor.cleanup().await;
+}
+
+// -----------------------------------------------------------------------
+// The backoff limit: give up (the default), or go on restarting at it
+// -----------------------------------------------------------------------
+
+/// A service that always fails, restarted with delays of 10ms up to a 40ms limit; the states it passes through in
+/// `window`, in order.
+async fn states_of_a_failing_service(
+    on_backoff_limit: Option<OnBackoffLimit>,
+    window: Duration,
+) -> Vec<ServiceState> {
+    let config = ServiceConfig {
+        command: Some("/bin/sh -c 'exit 1'".into()),
+        on_failure: Some(OnExit::Restart),
+        backoff_delay: Some("10ms".into()),
+        backoff_factor: Some(2.0),
+        backoff_limit: Some("40ms".into()),
+        on_backoff_limit,
+        ..Default::default()
+    };
+    let (event_tx, mut event_rx) = mpsc::channel(1024);
+    let (tx, rx) = mpsc::channel(32);
+    tokio::spawn(run(
+        "svc".into(),
+        config,
+        rx,
+        test_ctx(event_tx, LogStore::new(100, 64), MetricsStore::new()),
+    ));
+    let (reply_tx, reply_rx) = tokio::sync::oneshot::channel();
+    tx.send(Cmd::Start(reply_tx)).await.unwrap();
+    let _ = reply_rx.await.unwrap();
+    let mut states = Vec::new();
+    let deadline = tokio::time::Instant::now() + window;
+    while let Ok(Some(event)) = tokio::time::timeout_at(deadline, event_rx.recv()).await {
+        if let EventKind::StateChanged { new_state } = event.kind {
+            states.push(new_state);
+            if new_state == ServiceState::Error {
+                break;
+            }
+        }
+    }
+    shutdown(tx).await;
+    states
+}
+
+#[tokio::test]
+async fn a_failing_service_is_given_up_once_its_delay_reaches_the_backoff_limit_by_default() {
+    let states = states_of_a_failing_service(None, Duration::from_secs(5)).await;
+    assert_eq!(states.last(), Some(&ServiceState::Error), "{states:?}");
+}
+
+#[tokio::test]
+async fn with_on_backoff_limit_restart_a_failing_service_is_restarted_at_the_limit_for_good() {
+    let states =
+        states_of_a_failing_service(Some(OnBackoffLimit::Restart), Duration::from_millis(1500))
+            .await;
+    assert!(!states.contains(&ServiceState::Error), "{states:?}");
+    let restarts = states
+        .iter()
+        .filter(|s| **s == ServiceState::Backoff)
+        .count();
+    // The default gives up after four restarts (10, 20, 40ms); here, a 1.5s window holds many more.
+    assert!(restarts > 10, "only {restarts} restarts: {states:?}");
 }

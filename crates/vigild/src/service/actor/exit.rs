@@ -5,7 +5,7 @@
 
 use tokio::time::Instant;
 use tracing::{error, info};
-use vigil_types::plan::OnExit;
+use vigil_types::plan::{OnBackoffLimit, OnExit};
 
 use crate::state::ServiceState;
 
@@ -126,7 +126,9 @@ impl Actor {
                     .await;
             }
             Some(OnExit::Restart) => {
-                if self.backoff_limit_exceeded() {
+                let give_up =
+                    self.config.on_backoff_limit.unwrap_or_default() == OnBackoffLimit::Error;
+                if give_up && self.backoff_limit_exceeded() {
                     error!(service = %self.name, "backoff limit exceeded, giving up");
                     self.report_unhealthy(
                         "error",
