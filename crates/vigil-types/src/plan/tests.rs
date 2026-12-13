@@ -66,6 +66,33 @@ fn overlay_none_field_does_not_clear_base() {
     assert_eq!(plan.services["app"].user.as_deref(), Some("alice"));
 }
 
+#[test]
+fn on_backoff_limit_reads_from_a_layer_file_and_a_later_layer_overrides_it() {
+    let read: ServiceConfig =
+        serde_yaml::from_str("command: /bin/app\non-backoff-limit: restart\n").unwrap();
+    assert_eq!(read.on_backoff_limit, Some(OnBackoffLimit::Restart));
+    assert!(serde_yaml::from_str::<ServiceConfig>("on-backoff-limit: forever\n").is_err());
+    let mut overlay = svc("/bin/app");
+    overlay.on_backoff_limit = Some(OnBackoffLimit::Error);
+    let plan = Plan::from_layers(vec![
+        layer([("app", read.clone())]),
+        layer([("app", overlay)]),
+    ]);
+    assert_eq!(
+        plan.services["app"].on_backoff_limit,
+        Some(OnBackoffLimit::Error)
+    );
+    let plan = Plan::from_layers(vec![
+        layer([("app", read)]),
+        layer([("app", svc("/bin/app"))]),
+    ]);
+    assert_eq!(
+        plan.services["app"].on_backoff_limit,
+        Some(OnBackoffLimit::Restart),
+        "kept when not set again"
+    );
+}
+
 // --- merge: lists are union-merged, no duplicates ---
 
 #[test]

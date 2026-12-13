@@ -118,7 +118,7 @@ digraph service_lifecycle {
                   label = "ignore\ninactive; a oneshot\nafter success: done"];
         { rank = same; p_shutdown; p_restart; p_ignore; }
 
-        q_limit [shape = diamond, label = "delay reached\nbackoff-limit (30s)?"];
+        q_limit [shape = diamond, label = "delay reached\nbackoff-limit (30s),\non-backoff-limit: error\n(the default)?"];
         backoff [fillcolor = "#fde68a", penwidth = 2,
                  label = "backoff\nwait the delay, then start again (1.);\ndelay: backoff-delay (500ms),\nx backoff-factor (2) per restart in a row"];
         error [fillcolor = "#fca5a5", penwidth = 2,
@@ -126,7 +126,7 @@ digraph service_lifecycle {
         { rank = same; backoff; error; }
 
         p_restart -> q_limit;
-        q_limit -> backoff [label = "no"];
+        q_limit -> backoff [label = "no (restart: delay\nstays at the limit)"];
         q_limit -> error [label = "yes"];
     }
 

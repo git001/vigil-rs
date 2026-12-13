@@ -85,6 +85,18 @@ pub enum OnExit {
     Ignore,
 }
 
+/// What happens once a service's restart delay has reached its `backoff-limit` and it fails again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum OnBackoffLimit {
+    /// Give the service up: state `error`, an alert; `vigil services start` starts it again.
+    #[default]
+    Error,
+    /// Go on restarting it every `backoff-limit`, for as long as it fails, as Pebble does: a fault that time
+    /// clears (a dependency coming back) is recovered from without an operator.
+    Restart,
+}
+
 impl OnExit {
     /// The name in the layer files (`failure-shutdown`).
     pub fn as_str(self) -> &'static str {
