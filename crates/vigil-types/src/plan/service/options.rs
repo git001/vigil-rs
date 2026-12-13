@@ -92,7 +92,7 @@ pub enum OnBackoffLimit {
     /// Give the service up: state `error`, an alert; `vigil services start` starts it again.
     #[default]
     Error,
-    /// Go on restarting it every `backoff-limit`, for as long as it fails, as Pebble does: a fault that time
+    /// Go on restarting it every `backoff-limit`, for as long as it fails: a fault that time
     /// clears (a dependency coming back) is recovered from without an operator.
     Restart,
 }

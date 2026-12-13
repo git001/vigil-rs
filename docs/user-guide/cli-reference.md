@@ -149,7 +149,7 @@ before autostart starts it (`waiting for db`).
 | `active` | Process is running and ready |
 | `inactive` | Not running: stopped, not yet started, or stopped because a `requires` dependency stopped |
 | `backoff` | Waiting before the next restart attempt |
-| `error` | Gave up: the backoff limit was reached, or the process could not be started (for example an unknown user) |
+| `error` | Gave up: the backoff limit was reached (with the default `on-backoff-limit: error`), or the process could not be started (for example an unknown user) |
 | `done` | A `type: oneshot` service finished successfully |
 
 A service that is being stopped shows `inactive` already, while its process
